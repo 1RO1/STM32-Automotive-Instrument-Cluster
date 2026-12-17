@@ -1,0 +1,26 @@
+# Keil MDK build outputs
+**/Objects/
+**/Listings/
+**/DebugConfig/
+**/RTE/
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.bin
+*.map
+*.htm
+*.lnp
+*.dep
+*.lst
+*.log
+*.bak
+*.scvd
+*.uvoptx
+*.uvguix.*
+JLinkLog.txt
+.mxproject
+.vscode/
+.DS_Store
+Thumbs.db
