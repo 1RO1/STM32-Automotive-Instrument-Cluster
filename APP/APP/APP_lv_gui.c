@@ -47,7 +47,10 @@ static lv_obj_t *label_ver;
 
 static lv_obj_t *label_ota_progress;
 static lv_timer_t *ota_bar_timer;
-static uint8_t ota_ui_downloading;
+static volatile uint8_t ota_ui_downloading;
+static volatile int8_t s_pending_wifi = -1;
+static volatile int8_t s_pending_ota_avail = -1;
+static volatile uint8_t s_pending_ota_failed = 0;
 
 static void (*ota_download_cb)(void) = NULL;
 static void ota_bar_timer_cb(lv_timer_t *timer);
@@ -274,6 +277,48 @@ static void timer_cb(lv_timer_t *t)
         gui_set_icon_car(g_vehicle.icons & ICON_CAR);
         gui_set_icon_warning(g_vehicle.icons & ICON_WARNING);
         gui_set_icon_brake(g_vehicle.icons & ICON_BRAKE);
+    }
+
+    if (s_pending_wifi >= 0 && img_wifi != NULL)
+    {
+        int connected = s_pending_wifi;
+        s_pending_wifi = -1;
+        lv_obj_set_style_opa(img_wifi, connected ? LV_OPA_COVER : LV_OPA_TRANSP, LV_STATE_DEFAULT);
+    }
+
+    if (s_pending_ota_failed)
+    {
+        s_pending_ota_failed = 0;
+        ota_ui_downloading = 0;
+        if (label_ota_progress)
+            lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
+        if (btn_ota_download)
+            lv_obj_clear_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    if (s_pending_ota_avail >= 0 && label_ota != NULL)
+    {
+        int available = s_pending_ota_avail;
+        s_pending_ota_avail = -1;
+        if (!ota_ui_downloading)
+        {
+            if (available)
+            {
+                lv_obj_clear_flag(label_ota, LV_OBJ_FLAG_HIDDEN);
+                if (btn_ota_download)
+                    lv_obj_clear_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
+                if (label_ota_progress)
+                    lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
+            }
+            else
+            {
+                lv_obj_add_flag(label_ota, LV_OBJ_FLAG_HIDDEN);
+                if (btn_ota_download)
+                    lv_obj_add_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
+                if (label_ota_progress)
+                    lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
     }
 
     if (++tick >= 10)
@@ -530,49 +575,18 @@ void gui_set_icon_brake(int state) { icon_set_color(img_brake, state, COL_RED); 
 
 void gui_set_wifi(int connected)
 {
-    if (img_wifi == NULL)
-        return;
-
-    lv_obj_set_style_opa(img_wifi, connected ? LV_OPA_COVER : LV_OPA_TRANSP, LV_STATE_DEFAULT);
+    s_pending_wifi = connected ? 1 : 0;
 }
 
 void gui_set_ota_available(int available)
 {
-    if (label_ota == NULL)
-        return;
-
-    if (ota_ui_downloading)
-        return;
-
-    if (available)
-    {
-
-        lv_obj_clear_flag(label_ota, LV_OBJ_FLAG_HIDDEN);
-        if (btn_ota_download)
-            lv_obj_clear_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
-
-        if (label_ota_progress)
-            lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
-    }
-    else
-    {
-
-        lv_obj_add_flag(label_ota, LV_OBJ_FLAG_HIDDEN);
-        if (btn_ota_download)
-            lv_obj_add_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
-        if (label_ota_progress)
-            lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
-    }
+    s_pending_ota_avail = available ? 1 : 0;
 }
 
 void gui_ota_download_failed(void)
 {
     ota_ui_downloading = 0;
-
-    if (label_ota_progress)
-        lv_obj_add_flag(label_ota_progress, LV_OBJ_FLAG_HIDDEN);
-    if (btn_ota_download)
-        lv_obj_clear_flag(btn_ota_download, LV_OBJ_FLAG_HIDDEN);
+    s_pending_ota_failed = 1;
 }
 
 void gui_set_ota_download_callback(void (*cb)(void))

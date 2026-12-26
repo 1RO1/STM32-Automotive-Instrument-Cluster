@@ -50,9 +50,12 @@ void W25Q128_WriteEnable(void)
 
 void W25Q128_WaitBusy(void)
 {
-
+    uint32_t start = HAL_GetTick();
     while ((W25Q128_ReadStatusReg() & 0x01) == SET)
-        ;
+    {
+        if ((HAL_GetTick() - start) > 3000U)
+            break;
+    }
 }
 
 void W25Q128_SectorErase(uint32_t addr)

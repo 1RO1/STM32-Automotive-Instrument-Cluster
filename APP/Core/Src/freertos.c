@@ -138,11 +138,7 @@ void Lv_show(void *argument)
   gui_set_version(OTA_VERSION_STR);
   osSemaphoreRelease(LVGL_READYHandle);
 
-  for (;;)
-  {
-    vTaskDelay(pdMS_TO_TICKS(100));
-  }
-
+  osThreadExit();
 }
 
 void ESP_RxTask(void *argument)
